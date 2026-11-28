@@ -544,7 +544,9 @@ actor CloudMatchClient {
             URLQueryItem(name: "languageCode", value: input.settings.effectiveGameLanguage),
         ]
 
-        let bases: [String] = if input.skipNvidiaFallback {
+        // The home Mac zone must never fall back to a real NVIDIA session.
+        let isHomeMac = preferredBase + "/" == GFNZone.homeMacUrl
+        let bases: [String] = if input.skipNvidiaFallback || isHomeMac {
             [preferredBase]
         } else {
             preferredBase == fallbackBase ? [preferredBase] : [preferredBase, fallbackBase]

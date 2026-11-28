@@ -24,6 +24,14 @@ nonisolated struct GFNZone: Identifiable, Equatable, Sendable {
         "THAI": ("Southeast Asia", "🇹🇭"),
         "MY": ("Malaysia", "🇲🇾"),
     ]
+
+    /// The home streaming server (fork-only): a stand-in GFN server that streams the Mac at home.
+    /// It's listed like a zone; sessions sent there never reach NVIDIA.
+    static let homeMacUrl = "https://macplay.ha.ceges.website/"
+
+    var isHomeMac: Bool {
+        zoneUrl == Self.homeMacUrl
+    }
 }
 
 // MARK: - ZoneClient
@@ -98,7 +106,7 @@ actor ZoneClient {
         let nukedIds = Set(mappingData.compactMap { id, entry in entry.nuked == true ? id : nil })
 
         let now = now()
-        return queueData
+        return [homeMacZone(now: now)] + queueData
             .filter { id, _ in id.hasPrefix("NP-") && !id.hasPrefix("NPA-") && !nukedIds.contains(id) }
             .map { zoneId, entry in
                 let url = zoneUrl(for: zoneId)
@@ -167,6 +175,21 @@ actor ZoneClient {
     }
 
     // MARK: Private
+
+    private func homeMacZone(now: Date) -> GFNZone {
+        let record = latencyCache[cacheKey(for: GFNZone.homeMacUrl)]
+        return GFNZone(
+            id: "HOME-MAC",
+            region: "EU",
+            countryCode: "HU",
+            city: "Home Mac",
+            queuePosition: 0,
+            etaMs: nil,
+            zoneUrl: GFNZone.homeMacUrl,
+            pingMs: effectivePingMs(from: record, now: now).map { Int($0.rounded()) },
+            isMeasuring: !hasFreshHeadPing(record, now: now)
+        )
+    }
 
     private func zoneUrl(for zoneId: String) -> String {
         "https://\(zoneId.lowercased()).cloudmatchbeta.nvidiagrid.net/"
@@ -293,13 +316,14 @@ extension [GFNZone] {
     /// Highlights a likely good manual choice using the documented 40% ping and
     /// 60% queue-depth score. Zone IDs provide deterministic tie-breaking.
     nonisolated func recommendedZone(isUnlimited: Bool = false) -> GFNZone? {
-        guard !isEmpty else { return nil }
+        let zones = filter { !$0.isHomeMac }
+        guard !zones.isEmpty else { return nil }
         if isUnlimited {
-            return closestZone
+            return zones.closestZone
         }
-        let measured = filter { $0.pingMs != nil }
+        let measured = zones.filter { $0.pingMs != nil }
         guard !measured.isEmpty else {
-            return self.min {
+            return zones.min {
                 if $0.queuePosition != $1.queuePosition {
                     return $0.queuePosition < $1.queuePosition
                 }
@@ -318,7 +342,7 @@ extension [GFNZone] {
 
     /// Zone with the lowest measured ping.
     nonisolated var closestZone: GFNZone? {
-        filter { $0.pingMs != nil }.min {
+        filter { $0.pingMs != nil && !$0.isHomeMac }.min {
             let leftPing = $0.pingMs ?? .max
             let rightPing = $1.pingMs ?? .max
             if leftPing != rightPing {
