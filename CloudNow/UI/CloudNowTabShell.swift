@@ -519,18 +519,24 @@ private struct CloudGamingProviderMenu: View {
         if let activeProvider = providerCoordinator.selectedProvider {
             Menu {
                 ForEach(CloudGamingProvider.allCases) { provider in
+                    // GeForce NOW stays pickable while the home Mac is on: picking it turns that off.
+                    let isCurrent = provider == activeProvider && !(provider == .geForceNow && isHomeMac)
                     Button {
-                        requestProviderSwitch(to: provider)
+                        if provider == activeProvider {
+                            setHomeMac(false)
+                        } else {
+                            requestProviderSwitch(to: provider)
+                        }
                     } label: {
                         Label(
                             provider.displayName,
-                            systemImage: provider == activeProvider
+                            systemImage: isCurrent
                                 ? "checkmark"
                                 : provider.systemImage
                         )
                     }
                     .disabled(
-                        provider == activeProvider
+                        isCurrent
                             || providerCoordinator.isProviderInteractionBlocked
                             || !providerCoordinator.capabilities(
                                 for: provider
@@ -545,15 +551,25 @@ private struct CloudGamingProviderMenu: View {
                     )
                     .accessibilityIdentifier("provider-option.\(provider.rawValue)")
                 }
+                if activeProvider == .geForceNow, gfnViewModel != nil {
+                    Divider()
+                    Button {
+                        setHomeMac(true)
+                    } label: {
+                        Label("Home Mac", systemImage: isHomeMac ? "checkmark" : "desktopcomputer")
+                    }
+                    .disabled(isHomeMac || providerCoordinator.isProviderInteractionBlocked)
+                    .accessibilityIdentifier("provider-option.home-mac")
+                }
             } label: {
                 HStack(spacing: 6) {
                     if providerCoordinator.isProviderSwitchInProgress {
                         ProgressView()
                     } else {
-                        Image(systemName: activeProvider.systemImage)
+                        Image(systemName: isHomeMac ? "desktopcomputer" : activeProvider.systemImage)
                             .imageScale(.small)
                     }
-                    Text(activeProvider.navigationDisplayName)
+                    Text(isHomeMac ? "Home Mac" : activeProvider.navigationDisplayName)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                         .layoutPriority(1)
@@ -583,6 +599,42 @@ private struct CloudGamingProviderMenu: View {
                 onSwitch: switchProvider
             )
         }
+    }
+
+    // MARK: Home Mac (fork-only)
+
+    // The home Mac is a GeForce NOW "zone" (GFNZone.homeMacUrl): turning it on routes sessions
+    // there; turning it off restores the server choice from before.
+    private static let previousRoutingModeKey = "homeMac.previousRoutingMode"
+    private static let previousZoneUrlKey = "homeMac.previousZoneUrl"
+
+    private var gfnViewModel: GamesViewModel? {
+        modeLifecycle as? GamesViewModel
+    }
+
+    private var isHomeMac: Bool {
+        guard let settings = gfnViewModel?.streamSettings else { return false }
+        return settings.serverRoutingMode == .client && settings.preferredZoneUrl == GFNZone.homeMacUrl
+    }
+
+    private func setHomeMac(_ enabled: Bool) {
+        guard let viewModel = gfnViewModel, enabled != isHomeMac else { return }
+        let defaults = UserDefaults.standard
+        if enabled {
+            defaults.set(viewModel.streamSettings.serverRoutingMode.rawValue, forKey: Self.previousRoutingModeKey)
+            defaults.set(viewModel.streamSettings.preferredZoneUrl, forKey: Self.previousZoneUrlKey)
+            viewModel.streamSettings.serverRoutingMode = .client
+            viewModel.streamSettings.preferredZoneUrl = GFNZone.homeMacUrl
+        } else {
+            viewModel.streamSettings.serverRoutingMode = defaults.string(forKey: Self.previousRoutingModeKey)
+                .flatMap(ServerRoutingMode.init(rawValue:)) ?? .serverAuto
+            let previousZone = defaults.string(forKey: Self.previousZoneUrlKey)
+            viewModel.streamSettings.preferredZoneUrl = previousZone == GFNZone.homeMacUrl ? nil : previousZone
+            if viewModel.streamSettings.serverRoutingMode == .client, viewModel.streamSettings.preferredZoneUrl == nil {
+                viewModel.streamSettings.serverRoutingMode = .serverAuto
+            }
+        }
+        viewModel.saveSettings()
     }
 
     private func requestProviderSwitch(to provider: CloudGamingProvider) {
