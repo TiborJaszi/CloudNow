@@ -96,6 +96,41 @@ struct GFNHapticsDecoderTests {
         #expect(command == RumbleCommand(controllerId: 1, weak: 0x0100, strong: 0x0200))
     }
 
+    @Test("A DS4 report with motor and light bar flags yields rumble and colour")
+    func ocReportWithRumbleAndLightBar() {
+        let packet = Data([
+            0x22, 17, 0, 0, 0,
+            8, 0, 0, 5, 0x07, 0x04, 0, 0x12, 0x34, 0, 0xFF, 0x80, 0x10,
+        ])
+
+        #expect(GFNHapticsDecoder.feedback(in: packet) == [
+            .rumble(RumbleCommand(controllerId: 2, weak: 0x1200, strong: 0x3400)),
+            .lightBar(LightBarCommand(controllerId: 2, red: 0xFF, green: 0x80, blue: 0x10)),
+        ])
+    }
+
+    @Test("A light-bar-only DS4 report sets the colour and leaves the motors alone")
+    func ocReportLightBarOnly() {
+        let packet = Data([
+            0x22, 17, 0, 0, 0,
+            6, 0, 0, 5, 0x02, 0, 0, 0x12, 0x34, 0, 0, 0, 0xFF,
+        ])
+
+        #expect(GFNHapticsDecoder.feedback(in: packet) == [
+            .lightBar(LightBarCommand(controllerId: 0, red: 0, green: 0, blue: 0xFF)),
+        ])
+    }
+
+    @Test("A rumble-only DS4 report carries no colour")
+    func ocReportRumbleOnlyHasNoColour() {
+        let packet = Data([
+            0x22, 17, 0, 0, 0,
+            6, 0, 0, 5, 0x01, 0, 0, 0x12, 0x34, 0, 0xFF, 0, 0,
+        ])
+
+        #expect(GFNHapticsDecoder.decodeLightBar(packet) == nil)
+    }
+
     @Test(
         "Truncation at every boundary never yields a partial command",
         arguments: [

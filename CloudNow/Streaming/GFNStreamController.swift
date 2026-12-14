@@ -252,7 +252,7 @@ private nonisolated let maximumInputLatencySamples = 4096
 /// while the lock makes the ownership boundary visible to Swift's strict-concurrency checker.
 private nonisolated struct InputSendState {
     var reliableChannel: LKRTCDataChannel?
-    var rumbleSink: (@Sendable (Int, UInt16, UInt16) -> Void)?
+    var feedbackSink: (@Sendable (ControllerFeedback) -> Void)?
     var generated: UInt64 = 0
     var submitted: UInt64 = 0
     var accepted: UInt64 = 0
@@ -698,7 +698,7 @@ final class GFNStreamController: NSObject {
         let pending = inputSendQueue.sync {
             inputSendState.withLock { state in
                 state.reliableChannel = nil
-                state.rumbleSink = nil
+                state.feedbackSink = nil
                 if disableLatencySampling {
                     state.latencySamplingEnabled = false
                 }
@@ -2344,14 +2344,15 @@ extension GFNStreamController: LKRTCDataChannelDelegate {
             version = Int(firstWord)
             gfnLog.debug("[DataChannel] Handshake: byte[0]=0x0e, version=\(version, privacy: .public)")
         } else {
-            if let cmd = GFNHapticsDecoder.decode(buffer.data) {
+            let feedback = GFNHapticsDecoder.feedback(in: buffer.data)
+            if !feedback.isEmpty {
                 inputSendQueue.async { [weak self] in
                     let sink = self?.inputSendState.withLock {
-                        state -> (@Sendable (Int, UInt16, UInt16) -> Void)? in
+                        state -> (@Sendable (ControllerFeedback) -> Void)? in
                         guard state.reliableChannel === dataChannel else { return nil }
-                        return state.rumbleSink
+                        return state.feedbackSink
                     }
-                    sink?(cmd.controllerId, cmd.weak, cmd.strong)
+                    feedback.forEach { sink?($0) }
                 }
                 return
             }
@@ -2410,8 +2411,13 @@ extension GFNStreamController: LKRTCDataChannelDelegate {
             inputSendQueue.async { [weak self, sender] in
                 self?.inputSendState.withLock { state in
                     guard state.reliableChannel === dataChannel else { return }
-                    state.rumbleSink = { controllerId, weak, strong in
-                        sender.applyRumble(controllerId: controllerId, weak: weak, strong: strong)
+                    state.feedbackSink = { feedback in
+                        switch feedback {
+                        case let .rumble(cmd):
+                            sender.applyRumble(controllerId: cmd.controllerId, weak: cmd.weak, strong: cmd.strong)
+                        case let .lightBar(cmd):
+                            sender.applyLightBar(cmd)
+                        }
                     }
                 }
             }

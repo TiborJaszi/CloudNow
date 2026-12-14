@@ -6,7 +6,54 @@ nonisolated struct RumbleCommand: Equatable {
     let strong: UInt16
 }
 
+/// A light bar colour the game set on a synthesized DualShock 4.
+nonisolated struct LightBarCommand: Equatable {
+    let controllerId: Int
+    let red: UInt8
+    let green: UInt8
+    let blue: UInt8
+}
+
+/// What the server asked a controller to do: one message can carry both.
+nonisolated enum ControllerFeedback: Equatable {
+    case rumble(RumbleCommand)
+    case lightBar(LightBarCommand)
+}
+
 nonisolated enum GFNHapticsDecoder {
+    /// Every controller command in one input-channel message, rumble first.
+    static func feedback(in data: Data) -> [ControllerFeedback] {
+        var feedback: [ControllerFeedback] = []
+        if let rumble = decode(data) {
+            feedback.append(.rumble(rumble))
+        }
+        if let lightBar = decodeLightBar(data) {
+            feedback.append(.lightBar(lightBar))
+        }
+        return feedback
+    }
+
+    /// The light bar colour in a DualShock 4 output report whose flags say it updates the
+    /// light bar (bit 1). The report's red, green and blue follow the two motor bytes.
+    static func decodeLightBar(_ data: Data) -> LightBarCommand? {
+        let bytes = [UInt8](data)
+        let offset = 5
+        guard
+            readUInt8(bytes, at: 0) == 0x22,
+            readUInt32LE(bytes, at: 1) == 17,
+            let cb = readUInt8(bytes, at: offset),
+            let reportKind = readUInt8(bytes, at: offset + 3),
+            let flags = readUInt8(bytes, at: offset + 4),
+            let red = readUInt8(bytes, at: offset + 9),
+            let green = readUInt8(bytes, at: offset + 10),
+            let blue = readUInt8(bytes, at: offset + 11)
+        else { return nil }
+
+        guard (UInt8(6) ..< UInt8(10)).contains(cb), reportKind == 5, flags & 2 != 0 else { return nil }
+
+        return LightBarCommand(controllerId: Int(cb) - 6, red: red, green: green, blue: blue)
+    }
+
     static func decode(_ data: Data) -> RumbleCommand? {
         let bytes = [UInt8](data)
         guard let firstWord = readUInt16LE(bytes, at: 0) else { return nil }

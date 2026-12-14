@@ -755,6 +755,8 @@ final nonisolated class InputSender: @unchecked Sendable {
     private var microControllers: [GCController] = []
     private var controllerSlots: [ObjectIdentifier: Int] = [:]
     private var haptics: [Int: ControllerHaptics] = [:]
+    /// Each slot's light colour before the game first changed it, put back when the controller leaves.
+    private var originalLightColors: [Int: GCColor] = [:]
     private var rumbleEnabled = true
     private var rumbleIntensity: Float = 1.0
     private var hapticsAdvertised = false
@@ -847,6 +849,7 @@ final nonisolated class InputSender: @unchecked Sendable {
                 sendSonyDeviceChange(slot: slot, connected: false)
             }
             for extendedController in extendedControllers {
+                restoreLightColor(of: extendedController, slot: slot(for: extendedController))
                 clearControllerHandlers(extendedController)
                 releaseControllerInput(extendedController)
                 extendedController.playerIndex = .indexUnset
@@ -935,6 +938,29 @@ final nonisolated class InputSender: @unchecked Sendable {
                 lastSnapshots.removeAll()
             }
         }
+    }
+
+    /// Sets the light bar colour a game chose for its PlayStation controller.
+    func applyLightBar(_ command: LightBarCommand) {
+        inputQueue.async { [weak self] in
+            guard let self,
+                  let controller = extendedControllers.first(where: { self.slot(for: $0) == command.controllerId }),
+                  let light = controller.light
+            else { return }
+            if originalLightColors[command.controllerId] == nil {
+                originalLightColors[command.controllerId] = light.color
+            }
+            light.color = GCColor(
+                red: Float(command.red) / 255,
+                green: Float(command.green) / 255,
+                blue: Float(command.blue) / 255
+            )
+        }
+    }
+
+    private func restoreLightColor(of controller: GCController, slot: Int) {
+        guard let color = originalLightColors.removeValue(forKey: slot) else { return }
+        controller.light?.color = color
     }
 
     func applyRumble(controllerId: Int, weak: UInt16, strong: UInt16) {
@@ -2260,6 +2286,7 @@ final nonisolated class InputSender: @unchecked Sendable {
                 sendSonyDeviceChange(slot: slot, connected: false)
                 sonySlots.remove(slot)
             }
+            restoreLightColor(of: controller, slot: slot)
             haptics[slot]?.cleanup()
             haptics[slot] = nil
             if haptics.isEmpty {
