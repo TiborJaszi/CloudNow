@@ -85,6 +85,18 @@ struct GFNHapticsDecoderTests {
     }
 
     @Test(
+        "DS4 reports that also set the light bar still carry rumble",
+        arguments: [UInt8(0x03), 0x07, 0xF7, 0xFF]
+    )
+    func ocReportWithLightBarFlags(flags: UInt8) throws {
+        let command = try #require(GFNHapticsDecoder.decode(
+            Self.ocPacket(controllerByte: 7, reportKind: 5, flags: flags)
+        ))
+
+        #expect(command == RumbleCommand(controllerId: 1, weak: 0x0100, strong: 0x0200))
+    }
+
+    @Test(
         "Truncation at every boundary never yields a partial command",
         arguments: [
             "legacy.hex",

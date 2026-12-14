@@ -56,6 +56,10 @@ nonisolated enum GFNHapticsDecoder {
         )
     }
 
+    /// A DualShock 4 output report (ID 5) for the synthesized Sony controller. Its first flag
+    /// byte says what the report updates: bit 0 the motors, bits 1–2 the light bar. Games
+    /// usually set motors and light bar together (0x07, 0xF7, 0xFF), so any report with the
+    /// motor bit counts; one that only updates the light bar must leave the motors alone.
     private static func parseOc(_ bytes: [UInt8], at offset: Int) -> RumbleCommand? {
         guard
             let cb = readUInt8(bytes, at: offset),
@@ -65,7 +69,7 @@ nonisolated enum GFNHapticsDecoder {
             let strongHighByte = readUInt8(bytes, at: offset + 8)
         else { return nil }
 
-        guard (UInt8(6) ..< UInt8(10)).contains(cb), reportKind == 5, flags & ~UInt8(1) == 0 else { return nil }
+        guard (UInt8(6) ..< UInt8(10)).contains(cb), reportKind == 5, flags == 0 || flags & 1 != 0 else { return nil }
 
         return RumbleCommand(
             controllerId: Int(cb) - 6,
