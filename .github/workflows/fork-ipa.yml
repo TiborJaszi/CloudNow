@@ -14,7 +14,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # Intel: Apple Silicon runners often queue for long on free accounts.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
