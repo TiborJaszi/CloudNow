@@ -7,6 +7,11 @@ on:
     branches: [fork-build]
   workflow_dispatch:
 
+# A newer push makes the build still running for an older one pointless.
+concurrency:
+  group: fork-ipa
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-latest
@@ -18,6 +23,13 @@ jobs:
         with:
           xcode-version: latest
 
+      # The WebRTC framework is the slowest download; it only changes with Package.resolved.
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: .spm-packages
+          key: spm-${{ hashFiles('CloudNow.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
       - name: Archive
         run: |
           xcodebuild archive \
@@ -27,6 +39,9 @@ jobs:
             -destination "generic/platform=tvOS" \
             -archivePath "$RUNNER_TEMP/CloudNow.xcarchive" \
             -clonedSourcePackagesDirPath .spm-packages \
+            -skipPackagePluginValidation \
+            -quiet \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
