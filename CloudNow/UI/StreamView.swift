@@ -71,6 +71,8 @@ struct StreamView: View {
     @State private var serverSessionLease: CloudServerSessionLease?
     @State private var localPeerLease: CloudLocalPeerLease?
     @State private var isEndingSession = false
+    /// The home server's extra pause-menu buttons (WoW fishing and lights).
+    @State private var menuExtras: CloudGameMenuExtras
     /// Per-ad state tracking to avoid duplicate reports
     @State private var adReportedAction: [String: AdAction] = [:]
 
@@ -118,6 +120,7 @@ struct StreamView: View {
         self.directSession = directSession
         self.onDismiss = onDismiss
         self.onLeave = onLeave
+        _menuExtras = State(initialValue: CloudGameMenuExtras(game: game.title))
         let cloudMatchClient = cloudMatchClient ?? CloudMatchClient(resuming: directSession)
         self.cloudMatchClient = cloudMatchClient
         _sessionOrchestrator = State(initialValue: SessionOrchestrator(
@@ -476,8 +479,11 @@ struct StreamView: View {
             .animation(.easeInOut(duration: 0.2), value: overlayState)
             .animation(.easeInOut(duration: 0.2), value: streamController.statsMode)
             .animation(.easeInOut(duration: 0.15), value: keyboard == nil)
-            .onChange(of: overlayState) { _, _ in
+            .onChange(of: overlayState) { _, state in
                 syncOverlayInputPause()
+                if state == .pauseMenu {
+                    Task { await menuExtras.refresh() }
+                }
             }
             .alert(L10n.text("end_session_title"), isPresented: $showExitConfirmation) {
                 Button(L10n.text("end_session"), role: .destructive) { disconnect() }
@@ -514,6 +520,8 @@ struct StreamView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.bordered)
+
+                CloudGameMenuExtrasActions(extras: menuExtras)
             },
             footer: {
                 if let sub = viewModel.subscription,
