@@ -6,9 +6,9 @@ import SwiftUI
 private nonisolated let menuExtrasLog = Logger(subsystem: "com.owenselles.CloudNow2", category: "GameMenuExtras")
 
 /// Extra in-game menu buttons served by the home server that Share Video sends to
-/// (`http://<that host>/game/menu?game=<title>`). For World of Warcraft that is start/stop fishing
-/// on this Apple TV and, on the bedroom TV, the WoW lights (on/off, colours from the zone or the
-/// screen). The server knows the TV by its address and decides what applies; when it can't be
+/// (`http://<that host>/game/menu?game=<title>`). For World of Warcraft that is start, pause and
+/// stop fishing on this Apple TV, the fishing overlay (`CloudFishingOverlay`) on/off and, on the
+/// bedroom TV, the WoW lights (on/off, colours from the zone or the screen). The server knows the TV by its address and decides what applies; when it can't be
 /// reached the menu shows nothing extra.
 @MainActor
 @Observable
@@ -26,16 +26,23 @@ final class CloudGameMenuExtras {
         var followsScreen: Bool { mode == "Screen" }
     }
 
+    struct Overlay: Decodable, Equatable {
+        let on: Bool
+    }
+
     struct Menu: Decodable, Equatable {
         var fishing: Fishing?
         var wowLights: WowLights?
+        var overlay: Overlay?
         var error: String?
     }
 
     private struct Change: Encodable {
         var fishing: Bool?
+        var fishingPaused: Bool?
         var wowLights: Bool?
         var lightMode: String?
+        var overlay: Bool?
     }
 
     private(set) var menu = Menu()
@@ -57,6 +64,14 @@ final class CloudGameMenuExtras {
 
     func setFishing(_ on: Bool) async {
         await change(Change(fishing: on), pending: on ? "Starting fishing…" : "Stopping fishing…")
+    }
+
+    func setFishingPaused(_ paused: Bool) async {
+        await change(Change(fishingPaused: paused), pending: paused ? "Pausing fishing…" : "Resuming fishing…")
+    }
+
+    func setOverlay(_ on: Bool) async {
+        await change(Change(overlay: on), pending: on ? "Showing the fishing overlay…" : "Hiding the fishing overlay…")
     }
 
     func setWowLights(_ on: Bool) async {
@@ -110,12 +125,30 @@ struct CloudGameMenuExtrasActions: View {
 
     var body: some View {
         if let fishing = extras.menu.fishing {
+            if fishing.on {
+                menuButton(
+                    fishing.paused ? "Resume fishing" : "Pause fishing",
+                    systemImage: fishing.paused ? "play.fill" : "pause.fill",
+                    tint: fishing.paused ? .yellow : nil
+                ) {
+                    await extras.setFishingPaused(!fishing.paused)
+                }
+            }
             menuButton(
-                fishing.on ? (fishing.paused ? "Stop fishing (paused)" : "Stop fishing") : "Start fishing",
-                systemImage: "fish",
+                fishing.on ? "Stop fishing" : "Start fishing",
+                systemImage: fishing.on ? "stop.fill" : "fish",
                 tint: fishing.on ? .orange : nil
             ) {
                 await extras.setFishing(!fishing.on)
+            }
+        }
+
+        if let overlay = extras.menu.overlay {
+            menuButton(
+                overlay.on ? "Fishing overlay: On" : "Fishing overlay: Off",
+                systemImage: overlay.on ? "rectangle.inset.bottomleft.filled" : "rectangle.inset.bottomleft"
+            ) {
+                await extras.setOverlay(!overlay.on)
             }
         }
 

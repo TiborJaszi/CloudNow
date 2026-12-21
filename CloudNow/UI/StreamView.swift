@@ -73,6 +73,8 @@ struct StreamView: View {
     @State private var isEndingSession = false
     /// The home server's extra pause-menu buttons (WoW fishing and lights).
     @State private var menuExtras: CloudGameMenuExtras
+    /// The home fishing server's overlay panel (WoW fishing).
+    @State private var fishingOverlay: CloudFishingOverlay
     /// Per-ad state tracking to avoid duplicate reports
     @State private var adReportedAction: [String: AdAction] = [:]
 
@@ -121,6 +123,7 @@ struct StreamView: View {
         self.onDismiss = onDismiss
         self.onLeave = onLeave
         _menuExtras = State(initialValue: CloudGameMenuExtras(game: game.title))
+        _fishingOverlay = State(initialValue: CloudFishingOverlay(game: game.title))
         let cloudMatchClient = cloudMatchClient ?? CloudMatchClient(resuming: directSession)
         self.cloudMatchClient = cloudMatchClient
         _sessionOrchestrator = State(initialValue: SessionOrchestrator(
@@ -422,6 +425,10 @@ struct StreamView: View {
             // the HUD/menu/warning live here instead of as ZStack siblings.
             .overlay {
                 ZStack {
+                    // The home fishing server's panel (WoW only; it shows itself while turned on
+                    // and this TV is fished). Below everything else, and never focusable.
+                    CloudFishingOverlayView(model: fishingOverlay)
+
                     if overlayState == .pauseMenu {
                         pauseMenu
                             .transition(.move(edge: .leading).combined(with: .opacity))
