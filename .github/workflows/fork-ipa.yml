@@ -12,6 +12,14 @@ concurrency:
   group: fork-ipa
   cancel-in-progress: true
 
+permissions:
+  contents: write   # the release
+
+# Every build is version <FORK_VERSION>.<run number> (Settings → General on the TV, atvloadly's
+# list, the release tag), so it's clear which build a TV runs.
+env:
+  FORK_VERSION: "1.0"
+
 jobs:
   build:
     # Intel: Apple Silicon runners often queue for long on free accounts.
@@ -45,7 +53,9 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="$FORK_VERSION.$GITHUB_RUN_NUMBER" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
 
       - name: Package IPA
         run: |
@@ -58,3 +68,21 @@ jobs:
         with:
           name: CloudNow-airplay-ipa
           path: ${{ runner.temp }}/CloudNow-airplay.ipa
+
+      # The same IPA as a GitHub release, the newest marked latest: atvloadly tracks this repo's
+      # releases and installs a new one by itself in its nightly window (3-6 am). "tvOS" in the
+      # file name tells it the platform. Only the newest KEEP_RELEASES builds are kept.
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP_RELEASES: 5
+        run: |
+          version="$FORK_VERSION.$GITHUB_RUN_NUMBER"
+          cp "$RUNNER_TEMP/CloudNow-airplay.ipa" "$RUNNER_TEMP/CloudNow-tvOS.ipa"
+          gh release create "v$version" "$RUNNER_TEMP/CloudNow-tvOS.ipa" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "CloudNow $version (${GITHUB_SHA::7})" \
+            --notes "$(git log -1 --format=%s "$GITHUB_SHA")"
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName -q '.[].tagName' \
+            | grep "^v$FORK_VERSION\." | tail -n +$((KEEP_RELEASES + 1)) \
+            | xargs -r -I{} gh release delete {} --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
