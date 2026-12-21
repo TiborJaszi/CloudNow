@@ -2209,8 +2209,14 @@ final nonisolated class InputSender: @unchecked Sendable {
         guard isRunning else { return }
         controller.handlerQueue = inputQueue
         if let pad = controller.extendedGamepad {
-            guard !extendedControllers.contains(where: { $0 === controller }),
-                  let slot = firstFreeSlot else { return }
+            guard !extendedControllers.contains(where: { $0 === controller }) else { return }
+            let standIn = releaseStandInVirtualGamepad()
+            defer {
+                if let standIn {
+                    applyVirtualGamepad(standIn)
+                }
+            }
+            guard let slot = firstFreeSlot else { return }
             extendedControllers.append(controller)
             controllerSlots[ObjectIdentifier(controller)] = slot
             controller.playerIndex = playerIndex(for: slot)
@@ -2308,6 +2314,17 @@ final nonisolated class InputSender: @unchecked Sendable {
         } else {
             microControllers.removeAll { $0 === controller }
         }
+    }
+
+    /// A virtual controller connected on its own (no real one was there; the home server keeps it
+    /// connected between its presses) makes way for a real controller, so the real one gets the
+    /// first slot back instead of becoming a second controller. Returns its state, which the
+    /// caller mixes into the real controller once that's attached.
+    private func releaseStandInVirtualGamepad() -> VirtualGamepadState? {
+        guard virtualGamepadSlot != nil, !virtualGamepadShared else { return nil }
+        let state = virtualGamepadState
+        disconnectVirtualGamepad()
+        return state
     }
 
     private var firstFreeSlot: Int? {
