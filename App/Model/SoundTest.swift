@@ -162,7 +162,7 @@ extension SoundTest {
         SoundTest(id: "mp320", family: .everyday, name: "MP3 stereo", detail: "320 kbps.",
                   system: .file("formats/mp320.mp3"), systemShows: "PCM", whyNot: notForSoundbars),
         SoundTest(id: "opus20", family: .everyday, name: "Opus stereo", detail: "160 kbps: web video, voice calls.",
-                  system: .file("formats/opus20.caf"), systemShows: "PCM", whyNot: notForSoundbars),
+                  system: .file("formats/opus20.mp4"), systemShows: "PCM", whyNot: notForSoundbars),
     ]
 
     static func named(_ id: String) -> SoundTest { all.first { $0.id == id }! }

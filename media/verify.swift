@@ -54,6 +54,31 @@ func labels(_ format: AVAudioFormat) -> [String] {
     return (0..<count).map { speaker(descriptions[$0].mChannelLabel, of: count) }
 }
 
+/// AVAudioFile throws an Objective-C exception on Opus in MP4, so that one is read the way AVPlayer does.
+func checkOpus(_ name: String) throws -> [String] {
+    let asset = AVURLAsset(url: media.appendingPathComponent(name))
+    guard let track = asset.tracks(withMediaType: .audio).first else { return ["no audio track"] }
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+        AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
+        AVLinearPCMIsNonInterleaved: false, AVNumberOfChannelsKey: 2, AVSampleRateKey: 48_000,
+    ])
+    reader.add(output)
+    guard reader.startReading() else { return ["\(reader.error as Error?)"] }
+    var samples: [Float] = []
+    while let buffer = output.copyNextSampleBuffer(), let block = CMSampleBufferGetDataBuffer(buffer) {
+        var part = [Float](repeating: 0, count: CMBlockBufferGetDataLength(block) / 4)
+        CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: part.count * 4, destination: &part)
+        samples += part
+    }
+    return info.voice20.enumerated().compactMap { channel, section in
+        let start = Int((section.start + 0.2) * 48_000) * 2, end = start + Int((section.length - 0.4) * 48_000) * 2
+        guard end <= samples.count else { return "\(section.speaker) is cut off" }
+        let energy = (0..<2).map { c in stride(from: start + c, to: end, by: 2).reduce(0.0) { $0 + Double(samples[$1] * samples[$1]) } }
+        return energy[channel] > 100 * max(energy[1 - channel], 1e-9) ? nil : "\(section.speaker) is wrong"
+    }
+}
+
 /// Problems found, empty when every section plays from the right speaker only.
 func check(_ name: String, _ sections: [Section]) throws -> [String] {
     let file = try AVAudioFile(forReading: media.appendingPathComponent(name))
@@ -90,7 +115,7 @@ for name in formats {
 var failed = false
 for (name, sections) in checks {
     let problems: [String]
-    do { problems = try check(name, sections) } catch { problems = ["\(error)"] }
+    do { problems = try name.contains("opus") ? checkOpus(name) : check(name, sections) } catch { problems = ["\(error)"] }
     print("\(problems.isEmpty ? "ok  " : "FAIL") \(name) \(problems.joined(separator: "; "))")
     failed = failed || !problems.isEmpty
 }
