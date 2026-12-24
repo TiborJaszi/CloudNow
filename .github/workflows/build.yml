@@ -25,7 +25,9 @@ jobs:
           key: media-${{ hashFiles('media/*') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          brew install ffmpeg
+          # Static build: Homebrew has none for Intel on macOS 26 and would compile it for an hour.
+          curl -sfL -o ffmpeg.zip https://evermeet.cx/ffmpeg/getrelease/zip && unzip -q ffmpeg.zip -d bin
+          export PATH="$PWD/bin:$PATH"
           python3 -m venv venv && venv/bin/pip -q install numpy
           venv/bin/python media/build_media.py out
           rm -rf out/work/*.f32
@@ -47,7 +49,9 @@ jobs:
         with:
           name: media
           path: out
-      - run: brew install xcodegen && mv out/Media Media && xcodegen
+      - run: |
+          curl -sfL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q xcodegen.zip && mv out/Media Media && xcodegen/bin/xcodegen
       - name: Archive
         run: |
           xcodebuild archive -project AtmosTester.xcodeproj -scheme AtmosTester -configuration Release \
