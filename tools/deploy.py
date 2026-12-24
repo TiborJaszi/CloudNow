@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Adds the private test files to the app CI built and installs it on both Apple TVs through atvloadly.
+"""Adds the test files to the app CI built and installs it on both Apple TVs through atvloadly.
 
-    tools/deploy.py AtmosTester.ipa            the unsigned app from the CI artifact "ipa"
+    tools/deploy.py ARTIFACTS        the folder `gh run download` made: ipa/ and media/
 """
 import json
 import subprocess
@@ -30,11 +30,12 @@ def installed():
     return {a["udid"]: a for a in api("/api/apps") if a["bundle_identifier"].startswith(BUNDLE)}
 
 
-def add_media(source, target):
+def add_media(source, folders, target):
     target.write_bytes(source.read_bytes())
     with zipfile.ZipFile(target, "a", zipfile.ZIP_DEFLATED, compresslevel=1) as ipa:
-        for file in sorted(p for p in PRIVATE.rglob("*") if p.is_file()):
-            ipa.write(file, f"Payload/AtmosTester.app/Media/{file.relative_to(PRIVATE)}")
+        for folder in folders:
+            for file in sorted(p for p in folder.rglob("*") if p.is_file()):
+                ipa.write(file, f"Payload/AtmosTester.app/Media/{file.relative_to(folder)}")
 
 
 def install(ipa, device, account):
@@ -50,7 +51,8 @@ def install(ipa, device, account):
 
 def main():
     ipa = ROOT / "build/AtmosTester-full.ipa"
-    add_media(Path(sys.argv[1]), ipa)
+    artifacts = Path(sys.argv[1])
+    add_media(artifacts / "ipa/AtmosTester.ipa", [artifacts / "media/Media", PRIVATE], ipa)
     print(f"{ipa.name}: {ipa.stat().st_size / 1e6:.0f} MB")
 
     # The Apple ID that already signs CloudNow.

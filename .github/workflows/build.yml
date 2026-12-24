@@ -1,5 +1,5 @@
-# Builds the unsigned app (tools/deploy.sh adds the licensed test files and installs it), the generated
-# test sounds when their scripts change, and simulator screenshots.
+# Builds the unsigned app (tools/deploy.py adds the test files and installs it), the generated test sounds
+# when their scripts change, and simulator screenshots.
 name: Atmos Tester
 
 on:
@@ -26,7 +26,7 @@ jobs:
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
           # Static build: Homebrew has none for Intel on macOS 26 and would compile it for an hour.
-          curl -sfL -o ffmpeg.zip https://evermeet.cx/ffmpeg/getrelease/zip && unzip -q ffmpeg.zip -d bin
+          curl -sfL -o ffmpeg.zip https://ffmpeg.martin-riedl.de/redirect/latest/macos/amd64/release/ffmpeg.zip && unzip -q ffmpeg.zip -d bin
           export PATH="$PWD/bin:$PATH"
           python3 -m venv venv && venv/bin/pip -q install numpy
           venv/bin/python media/build_media.py out
@@ -41,17 +41,15 @@ jobs:
             out/streams
 
   app:
-    needs: media
     runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: media
-          path: out
-      - run: |
+      - &xcodegen
+        name: Generate the Xcode project
+        run: |
+          mkdir -p Media
           curl -sfL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
-          unzip -q xcodegen.zip && mv out/Media Media && xcodegen/bin/xcodegen
+          unzip -q xcodegen.zip && xcodegen/bin/xcodegen
       - name: Archive
         run: |
           xcodebuild archive -project AtmosTester.xcodeproj -scheme AtmosTester -configuration Release \
@@ -64,6 +62,18 @@ jobs:
         with:
           name: ipa
           path: AtmosTester.ipa
+
+  screenshots:
+    needs: media
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: media
+          path: out
+      - run: mv out/Media Media
+      - *xcodegen
       - name: Screenshots
         timeout-minutes: 15
         run: |
