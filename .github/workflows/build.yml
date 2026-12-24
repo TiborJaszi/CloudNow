@@ -90,21 +90,22 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" build/sim/Build/Products/Debug-appletvsimulator/AtmosTester.app
           mkdir shots
+          sim() { perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl "$@"; } # simctl can hang for good
           shot() { # file name, launch arguments...
             local name=$1; shift
-            xcrun simctl terminate "$device" website.ceges.atmostester || true
+            sim terminate "$device" website.ceges.atmostester || true
             sleep 3
-            xcrun simctl launch "$device" website.ceges.atmostester "$@"
+            pid=$(sim launch "$device" website.ceges.atmostester "$@" | awk '{print $2}') || true
             sleep 9
-            xcrun simctl spawn "$device" launchctl list | grep atmostester || echo "NOT RUNNING: $name"
-            xcrun simctl io "$device" screenshot "shots/$name.png"
+            if ps -p "$pid" > /dev/null; then echo "RUNNING: $name"; else echo "GONE: $name"; fi
+            sim io "$device" screenshot "shots/$name.png" || echo "no picture: $name"
           }
           shot movement -screen movement
           shot status -screen status
+          shot formats -screen formats
+          shot step-ceiling -screen test -play 2
           shot movement-playing -screen movement -play overhead
           shot format-playing -screen formats -play apac-714
-          shot step-ceiling -screen test -play 2
-          sleep 14 && xcrun simctl io "$device" screenshot shots/step-question.png
           cp ~/Library/Logs/DiagnosticReports/AtmosTester* shots/ 2>/dev/null || true
       - if: always()
         uses: actions/upload-artifact@v4
