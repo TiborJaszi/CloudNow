@@ -5,7 +5,7 @@ name: Atmos Tester
 on:
   push:
     branches: [atmos-tester]
-    paths: [App/**, media/**, project.yml, .github/**]
+    paths: [App/**, signals/**, project.yml, .github/**]
 
 concurrency:
   group: atmos-tester
@@ -24,17 +24,17 @@ jobs:
         uses: actions/cache@v4
         with:
           path: out
-          key: media-${{ hashFiles('media/*') }}
+          key: media-${{ hashFiles('signals/*') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
           # Static build: Homebrew has none for Intel on macOS 26 and would compile it for an hour.
           curl -sfL -o ffmpeg.zip https://ffmpeg.martin-riedl.de/redirect/latest/macos/amd64/release/ffmpeg.zip && unzip -q ffmpeg.zip -d bin
           export PATH="$PWD/bin:$PATH"
           python3 -m venv venv && venv/bin/pip -q install numpy
-          venv/bin/python media/build_media.py out
+          venv/bin/python signals/build_media.py out
           rm -rf out/work/*.f32
       - name: Check every speaker with Apple's decoder
-        run: swiftc -O media/verify.swift -o verify && ./verify out/Media
+        run: swiftc -O signals/verify.swift -o verify && ./verify out/Media
       - uses: actions/upload-artifact@v4
         with:
           name: media

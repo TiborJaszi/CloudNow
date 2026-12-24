@@ -13,7 +13,7 @@ tools/deploy.py build/ci                             # adds the media, installs 
 ```
 - **Never push or publish** `build/`: Dolby's clips and a cut from an own film are in there. No GitHub release and no
   `/local/dl` copy of the full IPA either.
-- A push cancels the running build, so wait for the `media` job when `media/` changed (its result is cached).
+- A push cancels the running build, so wait for the `media` job when `signals/` changed (its result is cached).
 - Mac runners: `macos-26-intel`. Homebrew compiles from source there, so tools come as static binaries.
 
 ## How it works
@@ -24,7 +24,7 @@ tools/deploy.py build/ci                             # adds the media, installs 
 | `Audio/BitstreamOutput` | Passthrough: IEC 61937 bursts as 16-bit PCM through Remote IO |
 | `Audio/HDMIOutput` | Private `audioFormat`: `mat+` = Dolby MAT, `lpcm` = PCM |
 | `Model/SoundTest` | The list of formats: files, what the soundbar should show, why something isn't possible |
-| `media/` | Makes the test sounds on macOS (`say`, ffmpeg, APAC); `verify.swift` checks each voice's speaker |
+| `signals/` | Makes the test sounds on macOS (`say`, ffmpeg, APAC); `verify.swift` checks each voice's speaker |
 
 ## Passthrough facts
 - `AVAudioContentSource.passthrough` (tvOS 26) is a tag for encoders, not an HDMI mode.
@@ -33,3 +33,4 @@ tools/deploy.py build/ci                             # adds the media, installs 
   focus while it plays.
 - Remote IO property 2024 puts the mix on the HDMI clock; on the other clock the soundbar plays static.
 - Others' results over 8 channels: HW-Q990F (living room) works, HW-Q990C (bedroom) gave static for two owners.
+- The scripts live in `signals/`, not `media/`: macOS ignores case, so that would be the app's `Media/` folder.
