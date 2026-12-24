@@ -39,7 +39,8 @@ wrap eac351 "$streams/eac351.eac3"
 wrap dts51 "$streams/dts51.dts"
 wrap truehd51 "$streams/truehd51.thd"
 
-ff -ss "$start" -i "$film" -t 25 -map 0:a:0 -c copy "$raw/film.thd"
+# Matroska rounds TrueHD times to 1 ms, which the muxer warns about for every frame.
+ff -loglevel fatal -ss "$start" -i "$film" -t 25 -map 0:a:0 -c copy "$raw/film.thd"
 wrap truehd-atmos "$raw/film.thd"
 
 get $fate/master_audio_7.1_24bit.dts "$raw/dtshd71.dts"

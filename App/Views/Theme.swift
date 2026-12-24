@@ -28,9 +28,9 @@ struct PanelButton: ButtonStyle {
     var selected = false
     var radius: CGFloat = 20
 
-    func makeBody(configuration: Configuration) -> some View { Body(configuration: configuration, selected: selected, radius: radius) }
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, selected: selected, radius: radius) }
 
-    private struct Body: View {
+    private struct Face: View {
         let configuration: Configuration
         let selected: Bool
         let radius: CGFloat

@@ -274,7 +274,7 @@ def main():
     ffmpeg("-i", voices["20"], "-c:a", "aac", "-b:a", "256k", formats / "aac20.m4a")
     run("afconvert", "-f", "m4af", "-d", "aach", "-b", "64000", voices["20"], formats / "heaac20.m4a")
     ffmpeg("-i", voices["20"], "-c:a", "libmp3lame", "-b:a", "320k", formats / "mp320.mp3")
-    ffmpeg("-i", voices["20"], "-c:a", "libopus", "-b:a", "160k", formats / "opus20.mp4")
+    run("afconvert", "-f", "caff", "-d", "opus", "-b", "160000", voices["20"], formats / "opus20.caf")
     ffmpeg("-i", voices["51"], "-c:a", "ac3", "-b:a", "640k", formats / "ac351.mp4")
     ffmpeg("-i", voices["51"], "-c:a", "eac3", "-b:a", "768k", formats / "eac351.mp4")
 

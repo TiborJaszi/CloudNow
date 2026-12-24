@@ -10,7 +10,7 @@ struct Info: Decodable { let voice, noise, voice916, voice20, voice51, voice71: 
 let media = URL(fileURLWithPath: CommandLine.arguments[1])
 let info = try JSONDecoder().decode(Info.self, from: Data(contentsOf: media.appendingPathComponent("media.json")))
 
-/// Our speaker names for Core Audio's channel labels. In 5.1, "surround" is the side pair.
+/// Our speaker names for Core Audio's channel labels. 
 func speaker(_ label: AudioChannelLabel, of count: Int) -> String {
     switch label {
     case kAudioChannelLabel_Left: "L"
@@ -19,8 +19,9 @@ func speaker(_ label: AudioChannelLabel, of count: Int) -> String {
     case kAudioChannelLabel_LFEScreen: "LFE"
     case kAudioChannelLabel_LeftSurround, kAudioChannelLabel_LeftSideSurround: "Ls"
     case kAudioChannelLabel_RightSurround, kAudioChannelLabel_RightSideSurround: "Rs"
-    case kAudioChannelLabel_RearSurroundLeft: "Lrs"
-    case kAudioChannelLabel_RearSurroundRight: "Rrs"
+    // The one surround pair of 5.1 counts as "rear" in some formats (FLAC).
+    case kAudioChannelLabel_RearSurroundLeft: count == 6 ? "Ls" : "Lrs"
+    case kAudioChannelLabel_RearSurroundRight: count == 6 ? "Rs" : "Rrs"
     case kAudioChannelLabel_LeftWide: "Lw"
     case kAudioChannelLabel_RightWide: "Rw"
     case kAudioChannelLabel_VerticalHeightLeft, kAudioChannelLabel_LeftTopFront: "Ltf"
