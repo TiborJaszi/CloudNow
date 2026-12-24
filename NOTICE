@@ -1,0 +1,6 @@
+App/Resources/silent-atmos.mp4, the silent-stream method in AtmosSwitch.swift and the APAC settings in
+media/encode_apac.swift come from SpatialAudioBridge, https://github.com/kristofferR/SpatialAudioBridge
+(Apache License 2.0).
+
+The passthrough method in BitstreamOutput.swift follows the published findings of AetherEngine,
+https://github.com/superuser404notfound/AetherEngine; no code was copied.

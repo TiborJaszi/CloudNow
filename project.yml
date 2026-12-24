@@ -1,0 +1,31 @@
+name: AtmosTester
+options:
+  bundleIdPrefix: website.ceges
+  deploymentTarget:
+    tvOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "3"
+    ASSETCATALOG_COMPILER_APPICON_NAME: App Icon & Top Shelf Image
+targets:
+  AtmosTester:
+    type: application
+    platform: tvOS
+    sources:
+      - path: App
+      - path: Media          # test files: CI puts its own here, tools/add-media.sh the rest
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: website.ceges.atmostester
+    info:
+      path: build/Info.plist
+      properties:
+        CFBundleDisplayName: Atmos Tester
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UIBackgroundModes: [audio]

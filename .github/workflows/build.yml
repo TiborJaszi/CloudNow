@@ -1,0 +1,84 @@
+# Builds the unsigned app (tools/deploy.sh adds the licensed test files and installs it), the generated
+# test sounds when their scripts change, and simulator screenshots.
+name: Atmos Tester
+
+on:
+  push:
+    branches: [atmos-tester]
+
+concurrency:
+  group: atmos-tester
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  media:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: media-${{ hashFiles('media/*') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          brew install ffmpeg
+          python3 -m venv venv && venv/bin/pip -q install numpy
+          venv/bin/python media/build_media.py out
+          rm -rf out/work/*.f32
+      - name: Check every speaker with Apple's decoder
+        run: swiftc -O media/verify.swift -o verify && ./verify out/Media
+      - uses: actions/upload-artifact@v4
+        with:
+          name: media
+          path: |
+            out/Media
+            out/streams
+
+  app:
+    needs: media
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: media
+          path: out
+      - run: brew install xcodegen && mv out/Media Media && xcodegen
+      - name: Archive
+        run: |
+          xcodebuild archive -project AtmosTester.xcodeproj -scheme AtmosTester -configuration Release \
+            -destination "generic/platform=tvOS" -archivePath "$RUNNER_TEMP/app.xcarchive" -quiet \
+            COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="1.0.$GITHUB_RUN_NUMBER" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+          mkdir Payload && cp -r "$RUNNER_TEMP/app.xcarchive/Products/Applications/AtmosTester.app" Payload/
+          zip -qr AtmosTester.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: AtmosTester.ipa
+      - name: Screenshots
+        timeout-minutes: 15
+        run: |
+          device=$(xcrun simctl list devices available --json | python3 -c "
+          import json, sys
+          found = [d for r, ds in json.load(sys.stdin)['devices'].items() if 'tvOS' in r for d in ds]
+          print(next((d for d in reversed(found) if '4K' in d['name']), found[-1])['udid'])")
+          xcodebuild build -project AtmosTester.xcodeproj -scheme AtmosTester -destination "id=$device" \
+            -derivedDataPath build/sim -quiet CODE_SIGNING_ALLOWED=NO
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" build/sim/Build/Products/Debug-appletvsimulator/AtmosTester.app
+          mkdir shots
+          for screen in test speakers movement formats status; do
+            xcrun simctl launch --terminate-running-process "$device" website.ceges.atmostester -screen $screen
+            sleep 8
+            xcrun simctl io "$device" screenshot "shots/$screen.png"
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots
