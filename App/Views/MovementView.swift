@@ -28,6 +28,7 @@ struct MovementView: View {
             .focusSection()
         }
         .onPlayPauseCommand { engine.stop() }
+        .onAppear { Media.info.moves.first { $0.id == LaunchOption.play }.map(toggle) }
     }
 
     private func toggle(_ move: Media.Move) {

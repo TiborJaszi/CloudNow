@@ -90,11 +90,22 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" build/sim/Build/Products/Debug-appletvsimulator/AtmosTester.app
           mkdir shots
-          for screen in test speakers movement formats status; do
-            xcrun simctl launch --terminate-running-process "$device" website.ceges.atmostester -screen $screen
-            sleep 8
-            xcrun simctl io "$device" screenshot "shots/$screen.png"
-          done
+          shot() { # file name, launch arguments...
+            local name=$1; shift
+            xcrun simctl terminate "$device" website.ceges.atmostester || true
+            sleep 3
+            xcrun simctl launch "$device" website.ceges.atmostester "$@"
+            sleep 9
+            xcrun simctl spawn "$device" launchctl list | grep atmostester || echo "NOT RUNNING: $name"
+            xcrun simctl io "$device" screenshot "shots/$name.png"
+          }
+          shot movement -screen movement
+          shot status -screen status
+          shot movement-playing -screen movement -play overhead
+          shot format-playing -screen formats -play apac-714
+          shot step-ceiling -screen test -play 2
+          sleep 14 && xcrun simctl io "$device" screenshot shots/step-question.png
+          cp ~/Library/Logs/DiagnosticReports/AtmosTester* shots/ 2>/dev/null || true
       - if: always()
         uses: actions/upload-artifact@v4
         with:

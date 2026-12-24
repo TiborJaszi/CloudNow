@@ -11,6 +11,7 @@ struct FullTestView: View {
         Group {
             if let step { running(TestStep.all[step], number: step + 1) } else { overview }
         }
+        .onAppear { LaunchOption.play.flatMap(Int.init).map(begin) }
         .onChange(of: engine.state) {
             guard step != nil else { return }
             switch engine.state {

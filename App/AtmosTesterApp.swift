@@ -9,10 +9,7 @@ import SwiftUI
     enum Screen: String {
         case test, speakers, movement, formats, status
 
-        /// `-screen formats` opens that tab, for the screenshots CI takes.
-        static var launch: Screen {
-            UserDefaults.standard.string(forKey: "screen").flatMap(Screen.init) ?? .test
-        }
+        static var launch: Screen { LaunchOption.screen.flatMap(Screen.init) ?? .test }
     }
 
     var body: some Scene {

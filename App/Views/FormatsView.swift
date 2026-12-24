@@ -26,6 +26,7 @@ struct FormatsView: View {
             .padding(.bottom, 60)
         }
         .scrollClipDisabled()
+        .onAppear { opened = SoundTest.all.first { $0.id == LaunchOption.play } }
         .fullScreenCover(item: $opened) { PlayView(test: $0, decoder: decoder) }
     }
 
