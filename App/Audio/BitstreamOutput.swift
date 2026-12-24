@@ -34,11 +34,11 @@ final class BitstreamOutput {
         self.channels = channels
         self.sampleRate = sampleRate
         byteCount = payload.count
+        silentBytes = Int(sampleRate * 0.5) * channels * 2
         bytes = .allocate(byteCount: max(payload.count, 1), alignment: 16)
         payload.withUnsafeBytes { source in
             if let base = source.baseAddress { bytes.copyMemory(from: base, byteCount: source.count) }
         }
-        silentBytes = Int(sampleRate * 0.5) * channels * 2
     }
 
     deinit {
