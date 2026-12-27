@@ -1,4 +1,5 @@
 import AVFoundation
+import MediaPlayer
 import Observation
 import UIKit
 
@@ -19,6 +20,8 @@ import UIKit
     private struct Order: Decodable {
         let run: Int
         let reel: String?
+        /// A calibration is going on: no screen saver, also between two reels.
+        let awake: Bool?
     }
 
     private(set) var state = State.searching
@@ -50,16 +53,19 @@ import UIKit
             try? await Task.sleep(for: .milliseconds(isPlaying ? 200 : 1500))
         }
         stop()
+        UIApplication.shared.isIdleTimerDisabled = false
     }
 
     /// The run stays the same, so the server's order doesn't start it again.
     func stop() {
         player.replaceCurrentItem(with: nil)
-        UIApplication.shared.isIdleTimerDisabled = false
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        MPNowPlayingInfoCenter.default().playbackState = .stopped
         if isPlaying { state = .ready }
     }
 
     private func follow(_ order: Order, on server: URL) {
+        UIApplication.shared.isIdleTimerDisabled = order.awake == true || isPlaying
         if case .failed = state, order.run == run { return }
         if state == .searching { state = .ready }
         guard order.run != run else { return }
@@ -68,6 +74,9 @@ import UIKit
         player.replaceCurrentItem(with: AVPlayerItem(url: url.absoluteURL))
         player.play()
         UIApplication.shared.isIdleTimerDisabled = true
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: "TV light calibration",
+                                                           MPNowPlayingInfoPropertyPlaybackRate: 1.0]
+        MPNowPlayingInfoCenter.default().playbackState = .playing
         state = .playing
     }
 
