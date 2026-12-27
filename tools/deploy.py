@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Adds the test files to the app CI built and installs it on both Apple TVs through atvloadly.
+"""Adds the test files to the app CI built and installs it on the Apple TVs through atvloadly.
 
-    tools/deploy.py ARTIFACTS        the folder `gh run download` made: ipa/ and media/
+    tools/deploy.py ARTIFACTS [NAME]     the folder `gh run download` made: ipa/ and media/; NAME = only that Apple TV
 """
 import json
 import subprocess
@@ -52,13 +52,14 @@ def install(ipa, device, account):
 def main():
     ipa = ROOT / "build/AtmosTester-full.ipa"
     artifacts = Path(sys.argv[1])
+    only = sys.argv[2] if len(sys.argv) > 2 else None
     add_media(artifacts / "ipa/AtmosTester.ipa", [artifacts / "media/Media", PRIVATE], ipa)
     print(f"{ipa.name}: {ipa.stat().st_size / 1e6:.0f} MB")
 
     # The Apple ID that already signs CloudNow.
     account = next(a["account"] for a in api("/api/apps") if a["account"])
     for device in api("/api/devices"):
-        if device["device_class"] != "AppleTV":
+        if device["device_class"] != "AppleTV" or only not in (None, device["name"]):
             continue
         before = installed().get(device["udid"], {}).get("refreshed_date")
         install(ipa, device, account)
