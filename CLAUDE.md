@@ -34,3 +34,8 @@ tools/deploy.py build/ci                             # adds the media, installs 
 - Remote IO property 2024 puts the mix on the HDMI clock; on the other clock the soundbar plays static.
 - Others' results over 8 channels: HW-Q990F (living room) works, HW-Q990C (bedroom) gave static for two owners.
 - The scripts live in `signals/`, not `media/`: macOS ignores case, so that would be the app's `Media/` folder.
+
+## TV light tab (`App/Light/`)
+Plays films of known pictures ("reels") so that a server at home can measure what the camera behind a TV light reads. The app asks the server
+which reel to play, reports what it's doing (`LightLink.swift`), and keeps the screen saver away. New reels need no new build.
+The server's address isn't in the source: `build/private/light-server.txt` (never pushed). Version 1.0.11 is only on the living room Apple TV.
