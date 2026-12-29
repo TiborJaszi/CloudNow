@@ -1,4 +1,5 @@
 import AVFoundation
+import AVKit
 import MediaPlayer
 import Observation
 import UIKit
@@ -61,6 +62,7 @@ import UIKit
         player.replaceCurrentItem(with: nil)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         MPNowPlayingInfoCenter.default().playbackState = .stopped
+        Self.screenMode?.preferredDisplayCriteria = nil
         if isPlaying { state = .ready }
     }
 
@@ -71,13 +73,28 @@ import UIKit
         guard order.run != run else { return }
         run = order.run
         guard let reel = order.reel, let url = URL(string: reel, relativeTo: server) else { return stop() }
-        player.replaceCurrentItem(with: AVPlayerItem(url: url.absoluteURL))
+        let item = AVPlayerItem(url: url.absoluteURL)
+        player.replaceCurrentItem(with: item)
         player.play()
+        Task { await matchScreen(to: item.asset) }
         UIApplication.shared.isIdleTimerDisabled = true
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: "TV light calibration",
                                                            MPNowPlayingInfoPropertyPlaybackRate: 1.0]
         MPNowPlayingInfoCenter.default().playbackState = .playing
         state = .playing
+    }
+
+    private static var screenMode: AVDisplayManager? {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first?.avDisplayManager
+    }
+
+    /// Asks the TV for SDR or HDR as the reel has it: a bare player layer doesn't do that by itself.
+    /// Works only with "Match Content" on in the Apple TV's settings.
+    private func matchScreen(to asset: AVAsset) async {
+        guard let track = try? await asset.loadTracks(withMediaType: .video).first,
+              let format = try? await track.load(.formatDescriptions).first,
+              let rate = try? await track.load(.nominalFrameRate), isPlaying else { return }
+        Self.screenMode?.preferredDisplayCriteria = AVDisplayCriteria(refreshRate: rate, formatDescription: format)
     }
 
     private func report(to server: URL) async throws -> Order {
